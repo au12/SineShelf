@@ -86,13 +86,15 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Try the container
         run: |
-          mkdir -p /tmp/lib && base64 -d <<< UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA= > /tmp/lib/a.wav && sudo chown -R 99:100 /tmp/lib
-          docker run -d --name t --security-opt=no-new-privileges:true -p 7463:7463 -v /tmp/lib:/recordings sineshelf:test
+          mkdir -p /tmp/lib && cp testdata/demo/boat.mp3 /tmp/lib/ && sudo chown -R 99:100 /tmp/lib
+          docker run -d --name sineshelf-try --security-opt=no-new-privileges:true -p 7463:7463 -v /tmp/lib:/recordings sineshelf:test
           for i in $(seq 20); do curl -sf localhost:7463/api/state && break; sleep 1; done
-          docker exec t sineshelf health
+          docker exec sineshelf-try sineshelf health
           curl -sf localhost:7463/api/state | grep -q '"version":"${{ needs.version.outputs.version }}"'
           curl -sf -H 'X-SineShelf: 1' -H 'Content-Type: application/json' -d '{"open":true}' localhost:7463/api/setup
-          curl -sf localhost:7463/api/check | tee /dev/stderr | python3 -c "import json,sys; sys.exit(any(not c['ok'] for c in json.load(sys.stdin) if c['name']!='Playing a recording'))"
+          sleep 5
+          curl -sf localhost:7463/api/check > /tmp/check.json; cat /tmp/check.json
+          python3 -c "import json; c = json.load(open('/tmp/check.json')); assert all(x['ok'] for x in c) and any(x['name'] == 'Playing a recording' for x in c)"
       - id: meta
         uses: docker/metadata-action@v6
         with:
