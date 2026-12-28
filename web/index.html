@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SineShelf</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="door" hidden></div>
+<main class="app" id="app" data-view="list" hidden>
+
+  <section class="window" aria-label="Loaded recording">
+    <canvas id="ctr" aria-hidden="true"></canvas>
+    <div class="title"><h1 id="name">Nothing loaded</h1><p id="facts"></p></div>
+    <div class="meter"><canvas id="mtr" aria-hidden="true"></canvas></div>
+    <div class="wave" id="wave"><canvas id="wav" aria-hidden="true"></canvas></div>
+  </section>
+
+  <nav class="tree" aria-label="Folders">
+    <div class="brand"><b class="logo"></b><button class="legend" data-go="settings">Settings</button></div>
+    <button class="key dark pile" data-go="sort"><span id="pilesay">Sort the pile</span> <b id="pilen">0</b></button>
+    <button class="key dark air" data-go="air">On air <i class="bulb"></i></button>
+    <div id="offer"></div>
+    <ul class="branch" id="tree"></ul>
+    <div class="foot"><span id="tot"></span><span id="hrs"></span></div>
+  </nav>
+
+  <section class="middle" id="v-list" aria-label="Recordings">
+    <div class="head">
+      <button class="back" data-back aria-label="Back to folders"><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7.5 1.5 1.8 7.5l5.700 6"/></svg></button>
+      <h2 id="where"></h2>
+      <button class="legend" id="fmenu">Folder</button>
+      <input class="field search" id="q" type="search" placeholder="Search names, tags and notes" aria-label="Search" autocomplete="off">
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+
+  <section class="middle" id="v-rec" aria-label="This recording">
+    <div class="head phone"><button class="back" data-back aria-label="Back to the list"><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7.5 1.5 1.8 7.5l5.700 6"/></svg></button><h2 id="recwhere"></h2><button class="key dark small" data-act="skim">Skim</button><button class="key dark small rate" data-act="rate">1&times;</button></div>
+    <div class="paper" id="paper2"></div>
+  </section>
+
+  <section class="middle" id="v-sort" aria-label="Where does it go">
+    <div class="head"><h2 id="sorthead">The pile</h2><button class="key dark small" data-go="list" id="quit">Stop sorting</button></div>
+    <div class="bench" id="bench">
+      <div class="namer"><input class="field" id="namer" aria-label="What is it?" placeholder="What is it? Say it as you would on a label" autocomplete="off" enterkeyhint="done"><p id="clue" aria-live="polite"></p></div>
+      <div class="pads" id="pads"></div>
+      <div class="more"><button class="key" id="else">Somewhere else</button><button class="key" id="aside">Set aside</button><button class="key" data-act="undo" id="undo2">Undo</button><button class="key dark" id="skip">Not now <kbd>&darr;</kbd></button></div>
+    </div>
+    <div id="zero" hidden></div>
+  </section>
+
+  <section class="middle" id="v-air" aria-label="On air">
+    <div class="head"><button class="back" data-back aria-label="Back"><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7.5 1.5 1.8 7.5l5.700 6"/></svg></button><h2>On air</h2></div>
+    <p class="lead">Every folder is a station that never stops. Tune in and you land wherever it has got to.</p>
+    <div class="stations" id="stations"></div>
+  </section>
+
+  <section class="middle" id="v-settings" aria-label="Settings"><div id="settings"></div></section>
+
+  <section class="deck" aria-label="Deck">
+    <div class="paper" id="paper"></div>
+    <div class="keys">
+      <button class="key dark" data-act="prev" aria-label="Previous recording"><svg width="17" height="13" viewBox="0 0 17 13"><path d="M0 0h2.600v13H0zM16.500 0v13L4 6.500z"/></svg></button>
+      <button class="key dark p pa" id="rew" aria-label="Rewind. Tap for ten seconds, hold to wind"><svg width="22" height="13" viewBox="0 0 22 13"><path d="M11 0v13L0 6.500zM22 0v13L11 6.500z"/></svg></button>
+      <button class="key dark p pb" id="fwd" aria-label="Forward. Tap for ten seconds, hold to wind"><svg width="22" height="13" viewBox="0 0 22 13"><path d="M0 0v13l11-6.500zM11 0v13l11-6.500z"/></svg></button>
+      <button class="key dark" data-act="next" aria-label="Next recording"><svg width="17" height="13" viewBox="0 0 17 13"><path d="M14.400 0H17v13h-2.600zM.5 0v13L13 6.500z"/></svg></button>
+      <button class="key dark" data-act="skim" id="skim">Skim</button>
+      <button class="key dark rate" data-act="rate">1&times;</button>
+    </div>
+    <div class="wheelbox">
+      <svg class="wheel" id="wheel" viewBox="-123 -123 246 246" role="slider" tabindex="0" aria-label="Wheel. One turn is ten seconds" aria-valuemin="0"></svg>
+      <button class="key dark go" id="go" data-act="play" aria-label="Play or stop"></button>
+      <div class="legend law">One turn,<br>ten seconds</div>
+    </div>
+    <div class="keys">
+      <button class="key p pc" data-act="mark">Mark <kbd>M</kbd></button>
+      <button class="key" data-act="tag">Tag <kbd>T</kbd></button>
+      <button class="key p pd" data-act="file" id="file">File <kbd>F</kbd></button>
+      <button class="key" data-act="undo">Undo <kbd>Z</kbd></button>
+    </div>
+  </section>
+
+  <div class="strip" id="strip"><button data-act="play" class="stripgo" aria-label="Play or stop"></button><button class="stripname" data-go="rec"><b id="stripname"></b><span id="striptime"></span></button><i id="stripbar"></i></div>
+</main>
+<div id="toasts" aria-live="polite"></div>
+<dialog id="sheet"></dialog>
+<div id="tour" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

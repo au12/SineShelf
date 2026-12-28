@@ -1,0 +1,140 @@
+# Runs for a release (a push to main that changes VERSION or CHANGELOG.md) or when started by hand. Never on an ordinary push.
+name: Build
+on:
+  push:
+    branches: [main]
+    paths: [VERSION, CHANGELOG.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)
+          [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION is '$v'"; exit 1; }
+          release=false
+          if [[ $GITHUB_REF == refs/heads/main || $GITHUB_REF == refs/heads/release-* ]] && [[ -z $(git ls-remote --tags origin "refs/tags/v$v") ]]; then
+            release=true
+            grep -q "^## v$v " CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for v$v"; exit 1; }
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"; echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version $v, release: $release" >> "$GITHUB_STEP_SUMMARY"
+
+  check:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg && pip install -q playwright==1.56.0
+      - run: go vet ./... && test -z "$(gofmt -l .)"
+      - run: go test -race ./...
+      - name: Drive the real page, at desktop and phone sizes
+        run: go build -o /tmp/sineshelf . && python3 tests/ui.py /tmp/sineshelf
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-pages
+          path: /tmp/ui-failed-*.png
+          if-no-files-found: ignore
+
+  image:
+    needs: [version, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Start it the way it ships before anything is published.
+      - uses: docker/build-push-action@v7
+        with:
+          load: true
+          tags: sineshelf:test
+          build-args: VERSION=${{ needs.version.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Try the container
+        run: |
+          mkdir -p /tmp/lib && base64 -d <<< UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA= > /tmp/lib/a.wav && sudo chown -R 99:100 /tmp/lib
+          docker run -d --name t --security-opt=no-new-privileges:true -p 7463:7463 -v /tmp/lib:/recordings sineshelf:test
+          for i in $(seq 20); do curl -sf localhost:7463/api/state && break; sleep 1; done
+          docker exec t sineshelf health
+          curl -sf localhost:7463/api/state | grep -q '"version":"${{ needs.version.outputs.version }}"'
+          curl -sf -H 'X-SineShelf: 1' -H 'Content-Type: application/json' -d '{"open":true}' localhost:7463/api/setup
+          curl -sf localhost:7463/api/check | tee /dev/stderr | python3 -c "import json,sys; sys.exit(any(not c['ok'] for c in json.load(sys.stdin) if c['name']!='Playing a recording'))"
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/au12/sineshelf
+          flavor: latest=false
+          tags: |
+            type=sha,enable=${{ needs.version.outputs.release != 'true' }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.release == 'true' && github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}},value=v${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release == 'true' }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release == 'true' }}
+            type=semver,pattern={{major}},value=v${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release == 'true' }}
+      - id: push
+        uses: docker/build-push-action@v7
+        with:
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ needs.version.outputs.version }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ghcr.io/au12/sineshelf
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  release:
+    needs: [version, image]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          awk -v h="## v$V " 'index($0, h) == 1 {on = 1; next} /^## v/ {on = 0} on' CHANGELOG.md > /tmp/notes.md
+          printf '\nImage: `ghcr.io/au12/sineshelf:%s`\n' "$V" >> /tmp/notes.md
+          gh release create "v$V" --target "$GITHUB_SHA" --title "v$V" --notes-file /tmp/notes.md

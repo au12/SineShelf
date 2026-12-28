@@ -1,0 +1,7 @@
+.git
+docs
+tests
+testdata
+tools
+*.md
+unraid

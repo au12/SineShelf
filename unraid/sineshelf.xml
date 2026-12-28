@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>sineshelf</Name>
+  <Repository>ghcr.io/au12/sineshelf:latest</Repository>
+  <Registry>https://github.com/au12/SineShelf/pkgs/container/sineshelf</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/au12/SineShelf/issues</Support>
+  <Project>https://github.com/au12/SineShelf</Project>
+  <Overview>Point SineShelf at a folder of audio recordings, then listen to them, say what they are and file them. Categories are real folders on your disk, and labels are saved inside the files without touching the sound. Loose files play one after another: type one line, press a folder, and the next one is already playing. A wheel you can turn, a skim through the liveliest moments, and every folder as a radio station make it fun. Undo for every step, and nothing is ever deleted.</Overview>
+  <Category>MediaApp:Music MediaServer:Music Tools:</Category>
+  <WebUI>http://[IP]:[PORT:7463]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/au12/SineShelf/main/unraid/sineshelf.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/au12/SineShelf/main/icon.png</Icon>
+  <ExtraParams>--security-opt=no-new-privileges:true</ExtraParams>
+  <Config Name="Web page port" Target="7463" Default="7463" Mode="tcp" Description="The port the web page is on" Type="Port" Display="always" Required="true" Mask="false">7463</Config>
+  <Config Name="Recordings" Target="/recordings" Default="" Mode="rw" Description="The folder with your audio files. Read/write to label and file them, read-only just to listen" Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="App data" Target="/data" Default="/mnt/user/appdata/sineshelf" Mode="rw" Description="Settings, waveforms, history, and what is needed to give back originals" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/sineshelf</Config>
+  <Config Name="Time zone" Target="TZ" Default="America/New_York" Mode="" Description="Your time zone, for reading dates" Type="Variable" Display="always" Required="false" Mask="false">America/New_York</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="The user that files are written as" Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="The group that files are written as" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+</Container>
